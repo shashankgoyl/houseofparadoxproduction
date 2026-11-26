@@ -1,0 +1,38 @@
+// Cloudflare Workers config for houseofparadoxproduction.com (Next.js via OpenNext).
+// Docs: https://opennext.js.org/cloudflare
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "houseofparadoxproduction",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+
+  // Static files (JS, CSS, fonts, images) served straight from Cloudflare's edge.
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+
+  // Lets the Next.js server call itself without leaving Cloudflare.
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "houseofparadoxproduction" }],
+
+  // Cloudflare Email Sending: used for Tushar's new-enquiry alert.
+  // On the free plan it can only send to *verified destination addresses*
+  // (Email Service > Email Routing > Destination addresses).
+  "send_email": [{ "name": "EMAIL" }],
+
+  // Non-secret settings. Secrets (SUPABASE_SECRET_KEY, RESEND_API_KEY) are set with
+  // `npx wrangler secret put NAME` or in the dashboard, never in this file.
+  "vars": {
+    "SUPABASE_URL": "https://jmlznaidvmnfrkwnlgud.supabase.co"
+  },
+
+  // Request logs in the Cloudflare dashboard (Workers > houseofparadoxproduction > Logs).
+  "observability": { "enabled": true }
+
+  // Custom domains are attached after the domain is on Cloudflare DNS (see SETUP.md):
+  // "routes": [
+  //   { "pattern": "houseofparadoxproduction.com", "custom_domain": true },
+  //   { "pattern": "www.houseofparadoxproduction.com", "custom_domain": true }
+  // ]
+}

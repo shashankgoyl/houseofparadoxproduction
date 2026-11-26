@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { validateContact, type ContactPayload } from "@/lib/contact";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase-server";
-import { isEmailConfigured, sendAutoReply, sendContactNotification } from "@/lib/email";
+import { isNotifyConfigured, isResendConfigured, sendAutoReply, sendContactNotification } from "@/lib/email";
+import { visitorLocation } from "@/lib/cloudflare";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,18 +10,6 @@ export const dynamic = "force-dynamic";
 const MIN_FILL_MS = 2500; // humans take longer than this to fill the form
 const AUTO_REPLY_WINDOW_MIN = 15; // at most…
 const AUTO_REPLY_MAX = 3; // …this many auto-replies per address in that window
-
-/** Netlify adds visitor geo info in a base64 JSON header. */
-function countryFrom(req: Request): string | undefined {
-  const raw = req.headers.get("x-nf-geo");
-  if (!raw) return undefined;
-  try {
-    const geo = JSON.parse(Buffer.from(raw, "base64").toString("utf8"));
-    return [geo?.city, geo?.country?.name].filter(Boolean).join(", ") || undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 export async function POST(req: Request) {
   let payload: ContactPayload;
@@ -42,7 +31,7 @@ export async function POST(req: Request) {
   const data = result.data;
 
   const supabaseOn = isSupabaseConfigured();
-  const emailOn = isEmailConfigured();
+  const emailOn = isNotifyConfigured();
   if (!supabaseOn && !emailOn) {
     console.error("[contact] Neither Supabase nor email is configured — enquiry not saved:", data.email);
     return NextResponse.json({ ok: false, error: "The form is not set up yet." }, { status: 503 });
@@ -51,7 +40,7 @@ export async function POST(req: Request) {
   const submittedAt =
     new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }) + " IST";
   const pageUrl = typeof payload.pageUrl === "string" ? payload.pageUrl.slice(0, 500) : undefined;
-  const country = countryFrom(req);
+  const country = visitorLocation(req);
   const userAgent = req.headers.get("user-agent")?.slice(0, 500) ?? null;
 
   // 1) Save to Supabase (and count recent submissions from this address).
@@ -105,7 +94,7 @@ export async function POST(req: Request) {
   // 3) Thank-you email to the visitor (rate-limited per address).
   let autoReplied = false;
   const recent = saved.status === "fulfilled" ? saved.value.recent : 0;
-  if (emailOn && recent < AUTO_REPLY_MAX) {
+  if (isResendConfigured() && recent < AUTO_REPLY_MAX) {
     try {
       await sendAutoReply(data);
       autoReplied = true;

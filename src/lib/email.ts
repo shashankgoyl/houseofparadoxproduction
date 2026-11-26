@@ -1,20 +1,34 @@
 import { formatShootDate, type ContactInput } from "@/lib/contact";
 import { siteConfig, whatsappUrl } from "@/config/site";
+import { emailBinding, type CfEmailMessage } from "@/lib/cloudflare";
 
-// SERVER ONLY. Sends emails through Resend's HTTP API
-// (https://resend.com/docs/api-reference/emails/send-email). No SDK needed.
-//   1. sendContactNotification → the full brief, to Tushar
-//   2. sendAutoReply           → a branded thank-you, to the visitor
+// SERVER ONLY. Two emails per enquiry:
+//   1. sendContactNotification → the full brief, to Tushar.
+//      Sent with Cloudflare Email Sending (free to verified destination
+//      addresses); falls back to Resend if Cloudflare isn't available.
+//   2. sendAutoReply → a branded thank-you, to the visitor, via Resend
+//      (Cloudflare's free plan can't send to arbitrary visitors).
 
-export function isEmailConfigured() {
+export function isResendConfigured() {
   return Boolean(process.env.RESEND_API_KEY);
+}
+
+/** True when Tushar's alert can be sent one way or another. */
+export function isNotifyConfigured() {
+  return Boolean(emailBinding()) || isResendConfigured();
+}
+
+/** "Name <a@b.com>" → { name, email } */
+function parseAddress(s: string): { email: string; name?: string } {
+  const m = s.match(/^\s*(.*?)\s*<([^>]+)>\s*$/);
+  return m ? { name: m[1] || undefined, email: m[2] } : { email: s.trim() };
 }
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 async function sendViaResend(payload: Record<string, unknown>) {
-  if (!isEmailConfigured()) throw new Error("Email is not configured: set RESEND_API_KEY");
+  if (!isResendConfigured()) throw new Error("Resend is not configured: set RESEND_API_KEY");
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
@@ -102,14 +116,23 @@ ${links}
     ...(data.referenceLinks.length ? ["", "References:", ...data.referenceLinks] : []),
   ].join("\n");
 
-  await sendViaResend({
-    from,
-    to,
-    reply_to: data.email,
-    subject: `New enquiry: ${data.service} · ${data.budget} · ${data.name}`,
-    html,
-    text,
-  });
+  const subject = `New enquiry: ${data.service} · ${data.budget} · ${data.name}`;
+
+  // 1) Cloudflare Email Sending (free to verified destination addresses).
+  const cf = emailBinding();
+  if (cf) {
+    try {
+      const message: CfEmailMessage = { from: parseAddress(from), to, subject, html, text, replyTo: data.email };
+      await cf.send(message);
+      return "cloudflare" as const;
+    } catch (err) {
+      console.error("[email] Cloudflare Email Sending failed, falling back to Resend:", err);
+    }
+  }
+
+  // 2) Fallback: Resend.
+  await sendViaResend({ from, to, reply_to: data.email, subject, html, text });
+  return "resend" as const;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -208,7 +231,7 @@ export async function sendAutoReply(data: ContactInput) {
   await sendViaResend({
     from: siteConfig.autoReplyFrom,
     to: [data.email],
-    reply_to: process.env.CONTACT_NOTIFY_TO?.split(",")[0]?.trim() || siteConfig.notifyEmail,
+    reply_to: siteConfig.notifyEmail,
     subject: `Thanks, ${first} — we've got your brief | ${siteConfig.name}`,
     html,
     text,

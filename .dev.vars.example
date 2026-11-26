@@ -1,0 +1,5 @@
+# Secrets for `npm run preview` (local Cloudflare Workers runtime).
+# Copy to .dev.vars and fill in. `npm run dev` keeps using .env.local.
+SUPABASE_SECRET_KEY=
+RESEND_API_KEY=
+CONTACT_NOTIFY_TO=
