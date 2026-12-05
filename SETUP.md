@@ -28,7 +28,7 @@ The table has row-level security on and no public policies, so only the website'
 Already set up in Resend:
 - Domain **houseofparadoxproduction.com** added (region ap-northeast-1, no tracking).
 - Send-only API key **houseofparadox-website-contact-form**, restricted to that domain → put it in `RESEND_API_KEY`.
-- Emails go **to** tushar@houseofparadoxproduction.com and come **from** `website@houseofparadoxproduction.com` (both set in `src/config/site.ts`).
+- Emails go **to** houseofparadoxproduction@gmail.com and come **from** `website@houseofparadoxproduction.com` (both set in `src/config/site.ts`).
 
 DNS is on Namecheap (BasicDNS, Mail Settings = Custom MX). ✅ All records added:
 - Mailbox (Private Email): MX `@` → mx1/mx2.privateemail.com, SPF TXT `@` `v=spf1 include:spf.privateemail.com ~all`, DKIM `privateemail._domainkey`.

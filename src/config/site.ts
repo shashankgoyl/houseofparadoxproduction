@@ -14,10 +14,10 @@ export const siteConfig = {
   founderName: "Tushar",
   founderRole: "Founder & Creative Director",
 
-  email: "hello@houseofparadoxproduction.com",
+  email: "houseofparadoxproduction@gmail.com",
   // Where new website enquiries are emailed (override with CONTACT_NOTIFY_TO).
-  notifyEmail: "tushar@houseofparadoxproduction.com",
-  // Sender for those emails (domain verified in Resend; override with CONTACT_EMAIL_FROM).
+  notifyEmail: "houseofparadoxproduction@gmail.com",
+  // Sender for those emails — must stay on the verified domain (override with CONTACT_EMAIL_FROM).
   senderEmail: "House of Paradox Website <website@houseofparadoxproduction.com>",
   // Sender of the automatic thank-you email to visitors (replies go to notifyEmail).
   autoReplyFrom: "House of Paradox <hello@houseofparadoxproduction.com>",
